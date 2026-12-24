@@ -144,6 +144,21 @@ def _cross_check(versions: list[Version], report: Report) -> None:
                         declaration.source, manifest.source,
                     )
         external = [v for v in current if v.role in ("ci", "container")]
+        # Infra-only check: without a manifest or local reference, warn only
+        # if *every* recognized CI channel is incompatible with *every*
+        # recognized container channel. A matching matrix member is enough
+        # to avoid claiming that a difference is necessarily problematic.
+        if not manifests and not locals_:
+            ci = [v for v in external if v.role == "ci"]
+            containers = [v for v in external if v.role == "container"]
+            if ci and containers and not any(
+                overlaps(job.intervals, image.intervals) for job in ci for image in containers
+            ):
+                report.add(
+                    "warning", "RUNTIME_DRIFT",
+                    f"{label} CI and container declarations have no recognized stable release in common; confirm whether intentional.",
+                    *(v.source for v in ci + containers),
+                )
         for first, local in enumerate(locals_):
             for other in locals_[first + 1:] + external:
                 if not overlaps(local.intervals, other.intervals):

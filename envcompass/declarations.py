@@ -1,4 +1,5 @@
 """Conservative parsers for a few declarative Docker, Git and Actions lines."""
+from collections import deque
 import fnmatch
 import re
 from typing import Iterator
@@ -35,34 +36,41 @@ _IMAGE = re.compile(
 _FROM = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", re.IGNORECASE)
 
 
+# Common literal heredoc delimiters. A queue is important: Docker allows
+# multiple heredocs in one instruction, including continuation lines.
+_HEREDOC = re.compile(r"""(?<!<)<<(?!<)(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_.-]*)\2""")
+
+
 def docker_versions(text: str) -> Iterator[tuple[str, str, int]]:
     continuation = False
-    heredoc = None
+    accepts_heredoc = False
+    queued = deque()
     for index, line in enumerate(text.splitlines(), 1):
-        if heredoc is not None:
-            marker, strip_tabs = heredoc
+        if queued and not continuation:
+            marker, strip_tabs = queued[0]
             if (line.lstrip("\t") if strip_tabs else line) == marker:
-                heredoc = None
+                queued.popleft()
             continue
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         next_continuation = line.rstrip().endswith(("\\", chr(96)))
-        if not continuation and not next_continuation:
-            match = _FROM.match(line)
-            if match:
-                image = _IMAGE.fullmatch(match[1])
-                if image:
-                    yield image[1], image[2], index
-                else:
-                    unknown = re.match(
-                        r"(?:(?:docker\.io|index\.docker\.io)/)?(?:library/)?(python|node)(?=[:@]|$)", match[1]
-                    )
-                    if unknown:
-                        yield unknown[1], "", index
-        if re.match(r"^\s*(?:RUN|COPY|ADD)\s", line, re.IGNORECASE):
-            marker = re.search(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_.-]*)\2", line)
-            if marker:
-                heredoc = (marker[3], marker[1] == "-")
+        if not continuation:
+            accepts_heredoc = bool(re.match(r"^\s*(?:RUN|COPY|ADD)\s", line, re.IGNORECASE))
+            if not next_continuation:
+                match = _FROM.match(line)
+                if match:
+                    image = _IMAGE.fullmatch(match[1])
+                    if image:
+                        yield image[1], image[2], index
+                    else:
+                        unknown = re.match(
+                            r"(?:(?:docker\.io|index\.docker\.io)/)?(?:library/)?(python|node)(?=[:@]|$)", match[1]
+                        )
+                        if unknown:
+                            yield unknown[1], "", index
+        if accepts_heredoc:
+            for marker in _HEREDOC.finditer(line):
+                queued.append((marker[3], marker[1] == "-"))
         continuation = next_continuation
 
 
@@ -102,37 +110,87 @@ def _scalar(value: str) -> str:
     return re.split(r"\s+#", value, maxsplit=1)[0].strip()
 
 
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
 def actions_versions(text: str) -> Iterator[tuple[str, str, int]]:
-    """Extract scalar versions from ordinary uses/with step blocks."""
+    """Recognize ordinary mapping-style step inputs in either key order."""
     lines = _yaml_lines(text)
-    for position, (_, line) in enumerate(lines):
-        action = _ACTION.fullmatch(line)
+    position = 0
+    while position < len(lines):
+        action = _ACTION.fullmatch(lines[position][1])
         if not action:
+            position += 1
             continue
-        indent = len(action[1]) + len(action[2] or "")
+        depth = len(action[1])
+        field_depth = depth + len(action[2] or "")
+        first = position
+        if action[2] is None:
+            # Siblings may precede uses. Stop at the nearest enclosing
+            # sequence item, and require consistent mapping indentation.
+            while first > 0 and _indent(lines[first - 1][1]) >= field_depth:
+                first -= 1
+            if first == 0:
+                position += 1
+                continue
+            candidate = lines[first - 1][1]
+            dash = re.match(r"^( *)- +", candidate)
+            if dash is None or len(dash[0]) != field_depth:
+                position += 1
+                continue
+            first -= 1
+
+        # Do not cross sequence item or mapping boundaries. A YAML flow map
+        # or alias remains outside our recognized syntax.
+        end = position + 1
+        while end < len(lines):
+            line = lines[end][1]
+            indentation = _indent(line)
+            if indentation < field_depth or (
+                indentation == field_depth and line.lstrip(" ").startswith("- ")
+            ):
+                break
+            end += 1
+        position = end
+
+        uses_count = 0
+        with_count = 0
+        values = []
         ecosystem = action[4]
         key = f"{ecosystem}-version"
         in_with = False
         with_key_indent = None
-        following = position + 1
-        while following < len(lines):
-            child_lineno, child = lines[following]
-            following += 1
-            depth = len(child) - len(child.lstrip(" "))
-            stripped = child.lstrip(" ")
-            if depth < indent or (depth == indent and stripped.startswith("- ")):
-                break
-            if depth == indent:
+        for line_no, line in lines[first:end]:
+            indentation = _indent(line)
+            stripped = line.lstrip(" ")
+            if indentation < field_depth:
+                # The initial dash changes the physical indentation only.
+                marker = re.match(r"- +", stripped)
+                if not marker or indentation + len(marker[0]) != field_depth:
+                    continue
+                stripped = stripped[len(marker[0]):]
+                indentation = field_depth
+            if indentation == field_depth:
+                if re.match(r"uses:\s*", stripped):
+                    uses_count += 1
+                if re.match(r"with:\s*", stripped):
+                    with_count += 1
                 in_with = bool(re.fullmatch(r"with:\s*(?:#.*)?", stripped))
                 if re.match(r"with:\s*\S", stripped) and not in_with:
-                    yield ecosystem, "", child_lineno
+                    values.append(("", line_no))
                 with_key_indent = None
                 continue
             if not in_with:
                 continue
             if with_key_indent is None:
-                with_key_indent = depth
-            if depth == with_key_indent:
+                with_key_indent = indentation
+            if indentation == with_key_indent:
                 match = re.fullmatch(re.escape(key) + r"\s*:\s*(.*)", stripped)
                 if match:
-                    yield ecosystem, _scalar(match[1]), child_lineno
+                    values.append((_scalar(match[1]), line_no))
+        if uses_count == 1 and with_count == 1:
+            if len(values) == 1:
+                yield ecosystem, values[0][0], values[0][1]
+            elif len(values) > 1:
+                yield ecosystem, "", values[0][1]

@@ -83,7 +83,7 @@ and equality prefixes. Node supports numerical npm comparator sets, OR, caret,
 tilde, common wildcards and hyphen ranges. Prereleases, version-manager aliases
 and dynamic expressions are deliberately not resolved. A partial runtime pin
 (e.g. 3.12) is a release channel; a conflict is reported only if none of its
-supported versions could fit. Docker and workflow readers cover common static
+supported versions could fit. If there is no usable manifest or local pin,\ncontainer and CI declarations are compared together; they receive an advisory\nonly when none of their recognized channels overlap. Docker and workflow readers cover common static
 syntax, not all Dockerfile/YAML grammar. Nested workspaces can be checked
 individually.
 

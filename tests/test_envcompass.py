@@ -73,6 +73,32 @@ class DeclarationTests(unittest.TestCase):
         self.assertEqual(list(docker_versions(contents)),
                          [("python", "3.12", 2), ("node", "", 7), ("python", "", 8), ("node", "22.0", 9)])
 
+    def test_docker_multiple_heredocs_skip_all_bodies(self):
+        contents = "FROM node:22\nRUN <<SCRIPT1 <<SCRIPT2\necho hello\nSCRIPT1\nFROM node:18\nSCRIPT2\nFROM node:24\n"
+        self.assertEqual(list(docker_versions(contents)), [("node", "22", 1), ("node", "24", 7)])
+
+    def test_docker_heredoc_continued_instruction_and_tab_stripping(self):
+        contents = "\n".join((
+            "FROM node:22",
+            "RUN <<'FIRST' " + chr(92),
+            "  <<-SECOND",
+            "FROM node:18",
+            "FIRST",
+            "FROM python:2.7",
+            "\tSECOND",
+            "FROM python:3.12",
+        ))
+        self.assertEqual(list(docker_versions(contents)), [("node", "22", 1), ("python", "3.12", 8)])
+
+    def test_yaml_with_before_uses_keeps_input_in_the_same_step(self):
+        contents = (
+            "steps:\n"
+            "  - with:\n      node-version: 18\n    uses: actions/setup-node@v4\n"
+            "  - name: Python\n    with:\n      python-version: '3.12'\n    uses: actions/setup-python@v5\n"
+            "  - with:\n      node-version: 17\n"
+        )
+        self.assertEqual(list(actions_versions(contents)), [("node", "18", 3), ("python", "3.12", 7)])
+
     def test_yaml_uses_with_excludes_shell_and_separate_steps(self):
         contents = (
             "steps:\n"
@@ -225,6 +251,23 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(len(report.read_files), MAX_WORKFLOWS)
         self.assertEqual(report.read_files, sorted(report.read_files))
         self.assertEqual({f.code for f in report.findings}, {"INPUT_SKIPPED", "WORKFLOW_LIMIT"})
+
+    def test_infrastructure_only_warns_when_no_static_ci_channel_matches(self):
+        self.put("Dockerfile", "FROM node:20\n")
+        workflow = self.put(
+            ".github/workflows/test.yml",
+            "steps:\n  - with:\n      node-version: '22'\n    uses: actions/setup-node@v4\n",
+        )
+        report = audit(self.root)
+        self.assertEqual({f.code for f in report.findings}, {"RUNTIME_DRIFT"})
+        self.assertEqual(report.exit_code(), 0)
+        self.assertEqual(report.exit_code(strict=True), 1)
+        workflow.write_text(
+            workflow.read_text(encoding="utf-8") +
+            "  - uses: actions/setup-node@v4\n    with:\n      node-version: '20'\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(self.codes(), set())
 
     def test_ci_drift_evidence_and_dynamic_expression(self):
         self.put("package.json", '{"engines":{"node":">=22"}}')
