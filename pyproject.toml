@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "envcompass"
+version = "0.1.0"
+description = "Read-only local Python and Node.js project configuration checks"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+authors = [{name = "Oncilla"}]
+dependencies = []
+
+[project.scripts]
+envcompass = "envcompass.__main__:main"
+
+[tool.setuptools]
+packages = ["envcompass"]
+include-package-data = false
