@@ -1,5 +1,7 @@
 ![Oncilla Midnight • envcompass](docs/header.svg)
 
+**[Interactive sample report](https://oncillaa.github.io/envcompass/index.html)** · **[Download release v0.1.0](https://github.com/Oncillaa/envcompass/releases/tag/v0.1.0)** · [CI tests](https://github.com/Oncillaa/envcompass/actions/workflows/test.yml)
+
 # EnvCompass
 
 **Find where your local, container and CI runtimes disagree before you install anything.**

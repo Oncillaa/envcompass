@@ -1,5 +1,7 @@
 ![Oncilla Midnight • envcompass](docs/header.svg)
 
+**[Интерактивный демонстрационный отчёт](https://oncillaa.github.io/envcompass/index.html)** · **[Скачать релиз v0.1.0](https://github.com/Oncillaa/envcompass/releases/tag/v0.1.0)** · [Автоматические тесты](https://github.com/Oncillaa/envcompass/actions/workflows/test.yml)
+
 # EnvCompass
 
 **Показывает, где расходятся версии Python и Node.js в проекте, Docker и CI.**
