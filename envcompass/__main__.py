@@ -7,6 +7,7 @@ import sys
 
 from . import __version__
 from .doctor import Report, audit
+from .html_report import html_text
 
 
 def _terminal_label(value: str) -> str:
@@ -35,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Inspect project declarations without installs, execution, or network access.",
     )
     parser.add_argument("path", nargs="?", type=Path, default=Path("."), help="project root (default: current directory)")
-    parser.add_argument("--format", choices=("text", "json"), default="text", help="report format")
+    parser.add_argument("--format", choices=("text", "json", "html"), default="text", help="report format")
     parser.add_argument("--strict", action="store_true", help="warnings also return exit status 1")
     parser.add_argument("--version", action="version", version=f"EnvCompass {__version__}")
     arguments = parser.parse_args(argv)
@@ -51,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     code = report.exit_code(arguments.strict)
     if arguments.format == "json":
         print(json.dumps({"schema_version": 1, "exit_code": code, "summary": report.counts(), **asdict(report)}, indent=2))
+    elif arguments.format == "html":
+        sys.stdout.write(html_text(report, code))
     else:
         print(_text(report))
     return code

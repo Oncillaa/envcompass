@@ -1,3 +1,5 @@
+![Oncilla Midnight • envcompass](docs/header.svg)
+
 # EnvCompass
 
 **Показывает, где расходятся версии Python и Node.js в проекте, Docker и CI.**
@@ -7,6 +9,16 @@
 и не обращается в сеть.
 
 [English README](README.md) · [Лицензия MIT](LICENSE)
+
+## Визуальный отчёт
+
+![HTML-отчёт EnvCompass по синтетическому примеру drift, снятый в Chromium](docs/screenshot.png)
+
+```sh
+python3 -B -m envcompass examples/drift --format html > env-report.html
+```
+
+Открой `env-report.html` локально в браузере. Демо намеренно возвращает код 1, как JSON и текст. В автономном отчёте реальные замечания, пути источников и охват проверки; нет JavaScript, запросов к сети или внешних ресурсов. Перед публикацией реального отчёта проверь его пути.
 
 ## Запуск
 

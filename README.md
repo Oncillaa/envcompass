@@ -1,3 +1,5 @@
+![Oncilla Midnight • envcompass](docs/header.svg)
+
 # EnvCompass
 
 **Find where your local, container and CI runtimes disagree before you install anything.**
@@ -7,6 +9,16 @@ project root and get a short report with the files behind every finding.
 No dependencies to install, no network, no project code execution.
 
 [Русский README](README.ru.md) · [MIT License](LICENSE)
+
+## Visual report
+
+![EnvCompass HTML report from the synthetic drift example, captured in Chromium](docs/screenshot.png)
+
+```sh
+python3 -B -m envcompass examples/drift --format html > env-report.html
+```
+
+Open `env-report.html` locally in a browser. The demo intentionally returns exit code 1, just like JSON and text. This standalone report contains the actual findings, evidence source paths, and inspection coverage; it uses no JavaScript, network requests or external assets. Review real report paths before sharing it.
 
 ## Quick start
 
@@ -83,7 +95,9 @@ and equality prefixes. Node supports numerical npm comparator sets, OR, caret,
 tilde, common wildcards and hyphen ranges. Prereleases, version-manager aliases
 and dynamic expressions are deliberately not resolved. A partial runtime pin
 (e.g. 3.12) is a release channel; a conflict is reported only if none of its
-supported versions could fit. If there is no usable manifest or local pin,\ncontainer and CI declarations are compared together; they receive an advisory\nonly when none of their recognized channels overlap. Docker and workflow readers cover common static
+supported versions could fit. If there is no usable manifest or local pin,
+container and CI declarations are compared together; they receive an advisory
+only when none of their recognized channels overlap. Docker and workflow readers cover common static
 syntax, not all Dockerfile/YAML grammar. Nested workspaces can be checked
 individually.
 
