@@ -1,4 +1,4 @@
-![EnvCompass — Oncilla Digital Archive, illustrative cover](docs/brand/cover.jpg)
+![EnvCompass · ONCILLA Night Lab](docs/brand/cover.jpg)
 
 **[Интерактивный демонстрационный отчёт](https://oncillaa.github.io/envcompass/index.html)** · **[Скачать релиз v0.1.0](https://github.com/Oncillaa/envcompass/releases/tag/v0.1.0)** · [Автоматические тесты](https://github.com/Oncillaa/envcompass/actions/workflows/test.yml)
 
